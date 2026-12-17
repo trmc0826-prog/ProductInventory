@@ -89,7 +89,76 @@ public class InMemoryProductRepository : IProductRepository
         }
     }
 
+    // Oppretter produkt - tildeler unik ID - lagrer og returnerer en kopi.
+    public Task<Product> CreateAsync(Product product)
+    {
+        lock (_lock)
+        {
+            Product stored = Clone(product);
+            stored.Id = _nextId++;
+            _products.Add(stored);
+            return Task.FromResult(Clone(stored));
+        }
+    }
+    // Finner produkt via ID - erstatter alle redigerbare felter - beholder ID.
+    public Task<Product?> UpdateAsync(int id, Product product)
+    {
+        lock (_lock)
+        {
+            foreach (Product existing in _products)
+            {
+                if (existing.Id == id)
+                {
+                    existing.Name = product.Name;
+                    existing.Category = product.Category;
+                    existing.Price = product.Price;
+                    existing.StockQuantity = product.StockQuantity;
+
+                    return Task.FromResult<Product?>(Clone(existing));
+                }
+            }
+
+            return Task.FromResult<Product?>(null);
+        }
+    }
     // Private metode - tar inn et produkt (source) - lager en kopi med samme verdier.
+
+    // Finner produkt via ID - oppdaterer kun lagerantall.
+    public Task<Product?> PatchStockQuantityAsync(int id, int stockQuantity)
+    {
+        lock (_lock)
+        {
+            foreach (Product existing in _products)
+            {
+                if (existing.Id == id)
+                {
+                    existing.StockQuantity = stockQuantity;
+
+                    return Task.FromResult<Product?>(Clone(existing));
+                }
+            }
+
+            return Task.FromResult<Product?>(null);
+        }
+    }
+
+    // Finner produkt via ID - sletter produktet - returnerer true hvis det ble slettet.
+    public Task<bool> DeleteAsync(int id)
+    {
+        lock (_lock)
+        {
+            for (int index = 0; index < _products.Count; index++)
+            {
+                if (_products[index].Id == id)
+                {
+                    _products.RemoveAt(index);
+                    return Task.FromResult(true);
+                }
+            }
+
+            return Task.FromResult(false);
+        }
+    }
     private static Product Clone(Product source)
     {
         // Lager et nytt produkt med de samme verdiene.
